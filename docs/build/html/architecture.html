@@ -402,6 +402,18 @@ cosmetic, not architectural.</p>
 <code class="docutils literal notranslate"><span class="pre">shortcuts</span></code>, <code class="docutils literal notranslate"><span class="pre">image-handles</span></code>, <code class="docutils literal notranslate"><span class="pre">pdf-windows</span></code>, <code class="docutils literal notranslate"><span class="pre">token-arrows</span></code>, <code class="docutils literal notranslate"><span class="pre">notes-panel</span></code>)
 own their own DOM/draw plus event wiring and import only from <code class="docutils literal notranslate"><span class="pre">state.js</span></code>
 (and <code class="docutils literal notranslate"><span class="pre">geometry.js</span></code>). They never import <code class="docutils literal notranslate"><span class="pre">main.js</span></code>.</p></li>
+<li><p><strong>Re-point holders after a token-array swap.</strong> Several paths replace
+<code class="docutils literal notranslate"><span class="pre">state.tokens</span></code> wholesale with <em>fresh</em> objects — a player sync (structured-cloned
+across the channel), an undo/redo snapshot (<code class="docutils literal notranslate"><span class="pre">JSON.parse</span></code>), a floor load (deep
+copy). Anything still holding a direct reference to an old token is then an
+orphan: mutating it does nothing visible (<code class="docutils literal notranslate"><span class="pre">render</span></code> iterates <code class="docutils literal notranslate"><span class="pre">state.tokens</span></code>),
+identity checks stop matching, and an identity filter removes nothing while its
+<code class="docutils literal notranslate"><span class="pre">id</span></code> still matches elsewhere. Every such site must call
+<code class="docutils literal notranslate"><span class="pre">afterTokensReplaced()</span></code> — re-point each holder by <code class="docutils literal notranslate"><span class="pre">id</span></code>, or clear when the new
+board has nothing to point at. The holders are <code class="docutils literal notranslate"><span class="pre">sel.token</span></code>,
+<code class="docutils literal notranslate"><span class="pre">sel.playerTokens</span></code>, and <code class="docutils literal notranslate"><span class="pre">touchDrags</span></code>. Two sites deliberately do <em>not</em> call it:
+<code class="docutils literal notranslate"><span class="pre">withActiveFloor</span></code> swaps <code class="docutils literal notranslate"><span class="pre">state.tokens</span></code> temporarily and restores it, and the
+stair-traverse path rebuilds the array while keeping the same token objects.</p></li>
 <li><p><strong>The <code class="docutils literal notranslate"><span class="pre">hooks</span></code> object</strong> (in <code class="docutils literal notranslate"><span class="pre">state.js</span></code>). Leaf modules trigger app-level actions
 — <code class="docutils literal notranslate"><span class="pre">render</span></code>, <code class="docutils literal notranslate"><span class="pre">renderAndSync</span></code>, <code class="docutils literal notranslate"><span class="pre">relay</span></code>, <code class="docutils literal notranslate"><span class="pre">pushHistory</span></code>, <code class="docutils literal notranslate"><span class="pre">syncPanels</span></code> — through
 <code class="docutils literal notranslate"><span class="pre">hooks.*</span></code>, wired once at boot. This is the mechanism that keeps the import
