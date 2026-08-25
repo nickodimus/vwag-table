@@ -17,5 +17,9 @@ launch.json
 *.log
 tmp/
 
-# Private working docs (design specs, handoffs, prompt notes) — local / Claude project only
-notes/
+# Private working docs (design specs, handoffs, methodology) — local / Claude project only.
+# notes/* rather than notes/ on purpose: git will not descend into an excluded
+# directory, so a bare notes/ makes the negation below impossible.
+notes/*
+# ...except notes/prompts/, which holds tracked operational files.
+!notes/prompts/
