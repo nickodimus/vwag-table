@@ -1278,6 +1278,7 @@ function installMap(dataURL, name, gridOpts, onReady) {
   state.tokens = [];
   state.stairs = [];
   state.mapLinks = [];
+  afterTokensReplaced({ clearSelection: true }); // the new board has no tokens to point at
   tools.drawingRoom = [];
   undoStack.length = 0;
   redoStack.length = 0;
@@ -2130,14 +2131,18 @@ function loadSnapshot(snapshot) {
     const gliding = glideKey && sel.playerTokens.length;
     const heldGlide = gliding ? new Map(sel.playerTokens.map((t) => [t.id, { x: t.x, y: t.y }])) : null;
     state.tokens = Array.isArray(snapshot.tokens) ? snapshot.tokens : [];
+    // Every holder of a token object is orphaned by that line — sel.playerTokens, sel.token, and
+    // (the one that was missed) every touchDrags entry, which is why a settled mini's next push
+    // moved only in the orphan and rendered frozen on the TV.
+    afterTokensReplaced();
     if (gliding) {
-      sel.playerTokens = sel.playerTokens
-        .map((old) => {
-          const fresh = state.tokens.find((t) => t.id === old.id);
-          if (fresh) { const h = heldGlide.get(old.id); if (h) { fresh.x = h.x; fresh.y = h.y; } }
-          return fresh;
-        })
-        .filter(Boolean);
+      // Hold each gliding token's live local position over the incoming one: a stale in-flight
+      // snapshot would otherwise snap the walking token back to its pre-move square (the rubber-band
+      // bounce). The player keeps authoritative control of what it is walking until the glide ends.
+      for (const token of sel.playerTokens) {
+        const held = heldGlide.get(token.id);
+        if (held) { token.x = held.x; token.y = held.y; }
+      }
     }
     state.stairs = Array.isArray(snapshot.stairs) ? snapshot.stairs : [];
     // Map links ride to the player too, so travel markers show on the player screen
@@ -2179,13 +2184,6 @@ function loadSnapshot(snapshot) {
     if (!isPlayer) {
       updatePlayerSliderRanges();
       syncControlsFromState();
-    }
-    if (isPlayer && sel.playerTokens.length) {
-      // Tokens are fresh objects after a sync; re-point each selected token to its new object by id
-      // and drop any that the GM removed, so the rings and arrow-march keep working.
-      sel.playerTokens = sel.playerTokens
-        .map((sel) => state.tokens.find((t) => t.id === sel.id))
-        .filter(Boolean);
     }
     refreshFloorUI();
     updateInitiativeUI();
@@ -2299,6 +2297,7 @@ function applyFloor(floor) {
   state.fog.rooms = JSON.parse(JSON.stringify(floor.rooms || []));
   state.fog.strokes = JSON.parse(JSON.stringify(floor.strokes || []));
   state.tokens = JSON.parse(JSON.stringify(floor.tokens || []));
+  afterTokensReplaced({ clearSelection: true }); // sel.token is nulled above; playerTokens + touchDrags were not
   state.stairs = JSON.parse(JSON.stringify(floor.stairs || []));
   state.mapLinks = JSON.parse(JSON.stringify(floor.mapLinks || []));
   state.obstacles = JSON.parse(JSON.stringify(floor.obstacles || []));
@@ -2935,6 +2934,62 @@ function flushAutosave() {
   autosaveNow();
 }
 
+/* --------------------- holders of live token objects ---------------------- */
+
+// Several paths replace state.tokens WHOLESALE with fresh objects: a player sync (structured-cloned
+// across the channel), an undo/redo snapshot (JSON.parse), a floor load (deep copy). Anything still
+// holding a direct reference to an old token is then pointing at an ORPHAN — an object no longer in
+// state.tokens. Mutating it does nothing visible (render iterates state.tokens), identity checks
+// stop matching, and an identity filter removes nothing while its id still matches elsewhere.
+//
+// So after any wholesale replacement, every holder must be re-pointed by id or dropped.
+//
+// This is deliberately split in two. repointSelectionHolders() is the GENERAL fix — the same defect
+// exists in upstream Lodestar's identity-based selection model, so it is kept free of any touch
+// concepts and stays liftable for an upstream patch. repointTouchDrags() is FORK-LOCAL: touchDrags
+// is our multitouch path and has no upstream counterpart.
+
+// GENERAL — keep upstream-portable. Returns true when the selection actually changed, so the caller
+// can refresh the panels rather than leaving them bound to something that is gone.
+function repointSelectionHolders(byId) {
+  const previous = sel.token;
+  if (sel.token) sel.token = byId.get(sel.token.id) || null;
+  if (sel.playerTokens.length) {
+    sel.playerTokens = sel.playerTokens.map((token) => byId.get(token.id)).filter(Boolean);
+  }
+  return previous !== sel.token;
+}
+
+// FORK-LOCAL — touchDrags entries are keyed by touch.identifier and hold a direct token ref that
+// lives as long as the finger rests on the glass. A mini that settles and is pushed again would
+// otherwise move only in the orphan: the GM's window tracks it while the player's TV renders it
+// frozen at the settled cell.
+function repointTouchDrags(byId) {
+  for (const [identifier, entry] of touchDrags) {
+    const fresh = entry.token ? byId.get(entry.token.id) : null;
+    if (fresh) entry.token = fresh;
+    else touchDrags.delete(identifier); // the GM removed it mid-drag — the finger now holds nothing
+  }
+}
+
+// Call after ANY wholesale replacement of state.tokens.
+//   clearSelection: the new board has nothing to point AT (a fresh map, a different floor).
+//   otherwise:      the tokens still exist as new objects — re-point, don't drop.
+function afterTokensReplaced({ clearSelection = false } = {}) {
+  let changed;
+  if (clearSelection) {
+    changed = Boolean(sel.token);
+    sel.token = null;
+    sel.playerTokens = [];
+    touchDrags.clear();
+  } else {
+    const byId = new Map(state.tokens.map((token) => [token.id, token]));
+    changed = repointSelectionHolders(byId);
+    repointTouchDrags(byId);
+  }
+  if (changed && !isPlayer) updateSelectionPanels();
+}
+
 function pushHistory() {
   undoStack.push(snapshotFog());
   if (undoStack.length > HISTORY_LIMIT) undoStack.shift();
@@ -2951,6 +3006,11 @@ function applyFogSnapshot(serialized) {
   state.images = data.images || [];
   state.notes = data.notes || [];
   sel.image = sel.note = sel.stair = null;
+  // The tokens still exist — undo restored them — but as fresh objects, so re-point rather than
+  // clear. Without this, a Ctrl+Z while a token is selected leaves sel.token on an orphan: panel
+  // edits silently vanish, and Delete's identity filter removes nothing from the board while
+  // removeCombatantByToken still matches by id and strips the creature from initiative.
+  afterTokensReplaced();
   fogBuf.dirty = true;
 }
 function undo() {

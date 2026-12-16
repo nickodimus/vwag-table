@@ -125,6 +125,18 @@ These are the conventions that make the codebase modular. Name them, use them.
   `shortcuts`, `image-handles`, `pdf-windows`, `token-arrows`, `notes-panel`)
   own their own DOM/draw plus event wiring and import only from `state.js`
   (and `geometry.js`). They never import `main.js`.
+- **Re-point holders after a token-array swap.** Several paths replace
+  `state.tokens` wholesale with *fresh* objects — a player sync (structured-cloned
+  across the channel), an undo/redo snapshot (`JSON.parse`), a floor load (deep
+  copy). Anything still holding a direct reference to an old token is then an
+  orphan: mutating it does nothing visible (`render` iterates `state.tokens`),
+  identity checks stop matching, and an identity filter removes nothing while its
+  `id` still matches elsewhere. Every such site must call
+  `afterTokensReplaced()` — re-point each holder by `id`, or clear when the new
+  board has nothing to point at. The holders are `sel.token`,
+  `sel.playerTokens`, and `touchDrags`. Two sites deliberately do *not* call it:
+  `withActiveFloor` swaps `state.tokens` temporarily and restores it, and the
+  stair-traverse path rebuilds the array while keeping the same token objects.
 - **The `hooks` object** (in `state.js`). Leaf modules trigger app-level actions
   — `render`, `renderAndSync`, `relay`, `pushHistory`, `syncPanels` — through
   `hooks.*`, wired once at boot. This is the mechanism that keeps the import
