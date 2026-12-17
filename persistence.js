@@ -86,7 +86,7 @@ async function hydrateFloorImages(snapshot, getImg = getImage) {
 
 // Partition a full live-state snapshot into an authored module body + a session body. Floors
 // split by id: the authored half (image ref + dimensions + scale + stairs) goes to the module,
-// the play half (fog/tokens/dropped images/notes/view) goes to the session. Neither carries the
+// the play half (fog/tokens/AoE zones/dropped images/notes/view) goes to the session. Neither carries the
 // image bytes — those live in the image store, keyed by imageId.
 function splitState(stateObj) {
   const floors = stateObj.floors || [];
@@ -107,6 +107,7 @@ function splitState(stateObj) {
     rooms: JSON.parse(JSON.stringify(f.rooms || [])),
     strokes: JSON.parse(JSON.stringify(f.strokes || [])),
     tokens: JSON.parse(JSON.stringify(f.tokens || [])),
+    aoes: JSON.parse(JSON.stringify(f.aoes || [])),
     images: JSON.parse(JSON.stringify(f.images || [])),
     notes: JSON.parse(JSON.stringify(f.notes || [])),
     view: { ...(f.view || { scale: 1, cx: 0, cy: 0, rotation: 0 }) },
@@ -175,6 +176,7 @@ function mergeModuleSession(module, session) {
       rooms: JSON.parse(JSON.stringify(sf.rooms || [])),
       strokes: JSON.parse(JSON.stringify(sf.strokes || [])),
       tokens: JSON.parse(JSON.stringify(sf.tokens || [])),
+      aoes: JSON.parse(JSON.stringify(sf.aoes || [])), // absent on saves made before zones were persisted
       images: JSON.parse(JSON.stringify(sf.images || [])),
       notes: JSON.parse(JSON.stringify(sf.notes || [])),
       view: { ...(sf.view || { scale: 1, cx: 0, cy: 0, rotation: 0 }) },

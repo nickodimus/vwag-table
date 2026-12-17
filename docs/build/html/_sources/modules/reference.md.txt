@@ -35,6 +35,10 @@ Save-file schema + migration; imports `db`, `state`.
 **Exports:** `validateSessionData`, `migrateState`, `hydrateFloorImages`,
 `mergeModuleSession`, `migrateMapsToModulesAndSessions`, `captureCurrentFloor`,
 `splitState`, `makeMapId`, `deriveCellGrid`, `snapshotFromLiveState`.
+`splitState` / `mergeModuleSession` copy floor fields **by name**: a new per-floor
+array must be added to both or it is silently dropped on save. Per floor, the
+module holds image, stairs, map links, obstacles and lights; the session holds
+fog, tokens, AoE zones, dropped images, notes and view.
 
 ## backup.js
 Automatic library backup to a folder on disk; imports `db`, `state`.

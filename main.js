@@ -5857,6 +5857,9 @@ function promptAoeName(zone, { isNew }) {
         zone.label = controls.aoeNameInput.value.trim();
         renderAndSync();
       }
+      // The drop's own autosave can fire while this dialog is still open, writing the un-named
+      // preview. Save again now so the record gets the final name, or loses a skipped zone.
+      scheduleAutosave();
     },
     { once: true },
   );

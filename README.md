@@ -43,7 +43,7 @@ Or just try the hosted sandbox at **[vtt.worhl.net](https://vtt.worhl.net)** —
 - **Rotation** — rotate the GM map in 90° steps (fog, tokens, and stairs ride along, and the player follows), or rotate just the player display so it reads right-side up from across a flat table.
 - **Map-links and travel** — drop links between maps to move from a world map into a region, a region into a town, or a town into a building. The GM authors the links; players can follow them too — when a player takes a link, the whole party descends together to the linked map.
 - **Splash / blackout** — show a splash image or a plain black screen on the player display instead of the map.
-- **Map library and checkpoints** — save full setups (image, grid, fog, tokens, floors, views, and scale calibration) to a local IndexedDB library. With a backend connected, publish a map and its live game state and resume it later from any machine, so another table can pull the map or you can pick a session back up where you left off.
+- **Map library and checkpoints** — save full setups (image, grid, fog, tokens, AoE zones, floors, views, and scale calibration) to a local IndexedDB library. With a backend connected, publish a map and its live game state and resume it later from any machine, so another table can pull the map or you can pick a session back up where you left off.
 - **Ping**, **undo / redo**, and **fit-to-screen**.
 
 ## Features coming soon
