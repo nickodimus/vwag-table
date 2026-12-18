@@ -32,10 +32,6 @@ audit.
   (`broadcastAssets`/`broadcastState`) returns early on `ui.roaming`, and nothing retries. Do not
   just drop the guard: live state is the prep map. Answer from the table map's cached snapshot
   (`cacheGet(ui.tableMapId)`).
-- **`fitMap()` does not move the player view** — it writes `state.view` only, while other GM
-  framing actions (rotate, the Follow GM checkbox) copy `view` to `playerView`. Hits `f` and every floor/map
-  load (`applyFloor` fits in the image onload). The GM's red player-frame box draws from
-  `state.view` while Follow GM is on, so the GM window cannot show it.
 - **Map-size slider moves the grid off the printed squares** — the handler scales `grid.size` but
   not `grid.offsetX`/`offsetY` (world px), so the lattice shifts and snapping goes off-centre.
 - **Fit-to-party ignores player-view rotation** — `followView` fits the party box against
@@ -54,6 +50,10 @@ audit.
 - **`pointercancel` leaves image/PDF handles stuck to the cursor** — `image-handles.js` and
   `pdf-windows.js` end an edit only on `pointerup`; a cancelled pointer keeps resizing until the next
   click, which commits and broadcasts the result. GM side only.
+- **Follow GM with the table pinned to another floor** (design question, found by reading the code
+  2026-12-17, not reproduced) — pan, wheel and fit copy the GM's framing into `playerView` even when
+  the GM is viewing a different floor from the one the table shows. Decide whether Follow GM should
+  pause while the table is pinned elsewhere.
 
 ## Performance / cleanup
 
