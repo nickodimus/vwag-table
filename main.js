@@ -3091,9 +3091,22 @@ function fitMap(sync) {
   state.view.scale = fitScaleFor(rect.width, rect.height, state.view.rotation || 0);
   state.view.cx = state.imageWidth / 2;
   state.view.cy = state.imageHeight / 2;
-  if (state.playerView.matchDM && !isPlayer) syncPlayerViewControls();
+  // Follow GM: the player renders from playerView, so the fit must be copied there like every other
+  // GM framing action (wheel, pan, rotate) — or the TV keeps the old framing, and the red frame box,
+  // which draws from state.view while following, hides that from the GM.
+  const following = state.playerView.matchDM && !isPlayer;
+  if (following) {
+    state.playerView.scale = state.view.scale;
+    state.playerView.cx = state.view.cx;
+    state.playerView.cy = state.view.cy;
+    syncPlayerViewControls();
+  }
   render();
   if (sync) broadcastState();
+  // The unsynced callers are image-onload fits (applyFloor, a refit of an old save, installMap). The
+  // full broadcast that went out before the image loaded carried the previous framing, so send the
+  // light view message pan/zoom use. installMap broadcasts again right after; the repeat is harmless.
+  else if (following) broadcastView();
 }
 
 
